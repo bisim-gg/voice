@@ -4,7 +4,8 @@
 # Set up once in this project:
 #   - a project access token with the write_repository scope (role Maintainer), stored as the CI/CD variable
 #     MIRROR_PUSH_TOKEN, masked and protected; it is never written in this file;
-#   - a pipeline schedule (CI/CD, Schedules), for example every 15 minutes, on the default branch;
+#   - a pipeline schedule (CI/CD, Schedules), every hour, on the default branch (the three copies at
+#     different minutes, so they never take every slot of the runner at once);
 #   - "Allowed to force push" for Maintainers on protected branches, so the mirror can follow a rewritten
 #     history on GitHub.
 #
@@ -18,7 +19,11 @@ mirror:
   image: node:22-alpine
   variables:
     GIT_STRATEGY: none
+  # Alpine's own CDN answers "TLS: unspecified error" from Iran and hung this job for up to half an hour on runner 18,
+  # which also builds and deploys the app; Arvan mirrors Alpine. The timeout keeps a stuck copy from holding a slot.
+  timeout: 5 minutes
   before_script:
+    - sed -i 's#dl-cdn.alpinelinux.org#mirror.arvancloud.ir#' /etc/apk/repositories
     - apk add --no-cache git
   script:
     - test -n "$MIRROR_PUSH_TOKEN" || { echo "MIRROR_PUSH_TOKEN is not set"; exit 1; }
